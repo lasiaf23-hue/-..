@@ -1,0 +1,109 @@
+---
+## Author
+author:
+  name: Абдул Васе Файсал Ахмад
+  email: 1032235499@rudn.ru
+  affiliation:
+    - name: Российский университет дружбы народов
+      country: Российская Федерация
+      postal-code: 117198
+      city: Москва
+      address: ул. Миклухо-Маклая, д. 6
+
+## Title
+title: Лабораторная работа №2
+subtitle: Настройка DNS-сервера
+license: CC BY
+date: today
+date-format: "YYYY-MM-DD"
+---
+
+# Цели и задачи работы
+
+## Цель лабораторной работы
+
+Приобретение практических навыков установки, настройки и проверки работы DNS-сервера BIND в Rocky Linux.
+
+# Процесс выполнения лабораторной работы
+
+## Установка DNS-сервера
+
+![Установка пакетов bind и bind-utils](image/01.png){ #fig:001 width=85% height=85% }
+
+## Первичная проверка DNS-запроса
+
+![Проверка разрешения имени www.yandex.ru](image/02.png){ #fig:002 width=80% height=80% }
+
+## Анализ конфигурации BIND
+
+![Просмотр файлов resolv.conf и named.conf](image/03.png){ #fig:003 width=80% height=80% }
+
+## Просмотр корневых DNS-серверов
+
+![Файл named.ca](image/04.png){ #fig:004 width=75% height=75% }
+
+## Анализ локальных зон
+
+![Файлы named.localhost и named.loopback](image/05.png){ #fig:005 width=75% height=75% }
+
+## Запуск службы named
+
+![Запуск named и проверка через localhost](image/06.png){ #fig:006 width=80% height=80% }
+
+## Настройка DNS-сервера по умолчанию
+
+![Изменение DNS в NetworkManager](image/07.png){ #fig:007 width=80% height=80% }
+
+## Настройка доступа из внутренней сети
+
+![Изменение параметров listen-on и allow-query](image/08.png){ #fig:008 width=80% height=80% }
+
+## Настройка межсетевого экрана
+
+![Разрешение DNS и проверка UDP-портов](image/09.png){ #fig:009 width=80% height=80% }
+
+## Подключение файла зон
+
+![Добавление include в named.conf](image/10.png){ #fig:010 width=75% height=75% }
+
+## Описание прямой и обратной зон
+
+![Файл faisalahmad.net в каталоге /etc/named](image/11.png){ #fig:011 width=75% height=75% }
+
+## Настройка прямой DNS-зоны
+
+![Файл прямой зоны faisalahmad.net](image/12.png){ #fig:012 width=75% height=75% }
+
+## Настройка обратной DNS-зоны
+
+![Файл обратной зоны 192.168.1](image/13.png){ #fig:013 width=75% height=75% }
+
+## Настройка прав и SELinux
+
+![Права доступа, SELinux и перезапуск named](image/14.png){ #fig:014 width=80% height=80% }
+
+# Проверка работы DNS-сервера
+
+## Проверка с помощью dig
+
+![Проверка ns.faisalahmad.net](image/15.png){ #fig:015 width=80% height=80% }
+
+## Проверка с помощью host
+
+![Проверка прямого и обратного разрешения](image/16.png){ #fig:016 width=80% height=80% }
+
+# Автоматизация настройки
+
+## Скрипт dns.sh
+
+![Скрипт автоматической настройки DNS](image/17.png){ #fig:017 width=80% height=80% }
+
+# Результаты работы
+
+## Вывод
+
+В ходе лабораторной работы были получены практические навыки установки и настройки DNS-сервера BIND в Rocky Linux.
+
+Были настроены кэширующий и первичный DNS-серверы, созданы прямая зона `faisalahmad.net` и обратная зона `1.168.192.in-addr.arpa`.
+
+Работа DNS-сервера была проверена с помощью утилит `dig` и `host`. Также был подготовлен скрипт `dns.sh`, автоматизирующий установку, настройку и запуск DNS-сервера.
