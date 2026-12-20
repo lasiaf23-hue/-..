@@ -1,0 +1,339 @@
+---
+## Author
+author:
+  name: Абдул Васе Файсал Ахмад
+  email: 1032235499@rudn.ru
+  affiliation:
+    - name: Российский университет дружбы народов
+      country: Российская Федерация
+      postal-code: 117198
+      city: Москва
+      address: ул. Миклухо-Маклая, д. 6
+
+## Title
+title: "Отчёт по лабораторной работе №10"
+subtitle: "Расширенные настройки SMTP-сервера"
+license: "CC BY"
+---
+
+# Цель работы
+
+Приобретение практических навыков по конфигурированию SMTP-сервера в части настройки аутентификации.
+
+# Выполнение лабораторной работы
+
+## Расширенная настройка SMTP-сервера
+
+### Настройка LMTP в Dovecot
+
+На виртуальной машине `server` перехожу в режим суперпользователя:
+
+`sudo -i`
+
+В дополнительном терминале запускаю мониторинг почтовой службы:
+
+`tail -f /var/log/maillog`
+
+В файле `/etc/dovecot/dovecot.conf` добавляю поддержку протокола LMTP:
+
+`protocols = imap pop3 lmtp`
+
+Настройка протоколов представлена на рис. [@fig-001].
+
+![Добавление протокола LMTP в Dovecot](image/01.png){ #fig-001 width=70% }
+
+В файле `/etc/dovecot/conf.d/10-master.conf` настраиваю службу LMTP для взаимодействия с Postfix:
+
+```conf
+service lmtp {
+  unix_listener /var/spool/postfix/private/dovecot-lmtp {
+    group = postfix
+    user = postfix
+    mode = 0600
+  }
+}
+```
+
+Данная конфигурация создаёт Unix-сокет для передачи сообщений от Postfix к Dovecot и определяет права доступа к нему (см. рис. [@fig-002]).
+
+![Настройка службы LMTP](image/02.png){ #fig-002 width=70% }
+
+Настраиваю Postfix для доставки сообщений через LMTP:
+
+`postconf -e 'mailbox_transport = lmtp:unix:private/dovecot-lmtp'`
+
+В файле `/etc/dovecot/conf.d/10-auth.conf` задаю формат имени пользователя без доменной части:
+
+`auth_username_format = %Ln`
+
+Настройка аутентификации представлена на рис. [@fig-003].
+
+![Настройка формата имени пользователя](image/03.png){ #fig-003 width=70% }
+
+Перезапускаю почтовые службы:
+
+`systemctl restart postfix`
+
+`systemctl restart dovecot`
+
+Выполнение команд представлено на рис. [@fig-004].
+
+![Настройка Postfix и перезапуск служб](image/04.png){ #fig-004 width=70% }
+
+Для проверки LMTP отправляю тестовое сообщение с виртуальной машины `client`:
+
+`echo . | mail -s "LMTP test" faisalahmad@faisalahmad.net`
+
+Отправка сообщения представлена на рис. [@fig-005].
+
+![Отправка тестового письма LMTP](image/05.png){ #fig-005 width=70% }
+
+На сервере просматриваю журнал `/var/log/maillog`. В нём фиксируется приём сообщения службой `postfix/smtpd`, передача через `postfix/lmtp` и сохранение письма в почтовом ящике средствами Dovecot. Статус `status=sent` подтверждает успешную доставку (см. рис. [@fig-006]).
+
+![Журнал доставки сообщения через LMTP](image/06.png){ #fig-006 width=70% }
+
+Проверяю наличие письма в почтовом ящике пользователя:
+
+`MAIL=~/Maildir/ mail`
+
+В списке сообщений присутствует письмо с темой `LMTP test`, что подтверждает корректную работу LMTP (см. рис. [@fig-007]).
+
+![Проверка полученного письма](image/07.png){ #fig-007 width=70% }
+
+### Настройка SMTP-аутентификации
+
+В файле `/etc/dovecot/conf.d/10-master.conf` настраиваю службу аутентификации Dovecot:
+
+```conf
+service auth {
+  unix_listener auth-userdb {
+    mode = 0600
+    user = dovecot
+  }
+
+  unix_listener /var/spool/postfix/private/auth {
+    group = postfix
+    user = postfix
+    mode = 0660
+  }
+}
+```
+
+Директива `service auth` определяет службу аутентификации. Сокет `auth-userdb` используется Dovecot для работы с данными пользователей, а `/var/spool/postfix/private/auth` обеспечивает взаимодействие с Postfix. Параметры `user` и `group` задают владельца и группу сокета, а `mode` определяет права доступа (см. рис. [@fig-008]).
+
+![Настройка службы аутентификации Dovecot](image/08.png){ #fig-008 width=70% }
+
+Настраиваю Postfix для использования SASL-аутентификации через Dovecot:
+
+`postconf -e 'smtpd_sasl_type = dovecot'`
+
+`postconf -e 'smtpd_sasl_path = private/auth'`
+
+Задаю ограничения для получателей:
+
+```bash
+postconf -e 'smtpd_recipient_restrictions = reject_unknown_recipient_domain, permit_mynetworks, reject_non_fqdn_recipient, reject_unauth_destination, reject_unverified_recipient, permit'
+```
+
+Параметр `reject_unknown_recipient_domain` отклоняет неизвестные домены, `permit_mynetworks` разрешает доверенные подключения, `reject_non_fqdn_recipient` проверяет полноту адреса, `reject_unauth_destination` запрещает неавторизованную ретрансляцию, `reject_unverified_recipient` отклоняет неподтверждённых получателей, а `permit` разрешает оставшиеся запросы.
+
+Ограничиваю доверенную сеть локальными адресами:
+
+`postconf -e 'mynetworks = 127.0.0.0/8'`
+
+Выполнение команд представлено на рис. [@fig-009].
+
+![Настройка SASL и ограничений Postfix](image/09.png){ #fig-009 width=70% }
+
+В файле `/etc/postfix/master.cf` временно разрешаю SASL-аутентификацию на порту `25`:
+
+```conf
+smtp inet n - n - - smtpd
+  -o smtpd_sasl_auth_enable=yes
+  -o smtpd_recipient_restrictions=reject_non_fqdn_recipient,reject_unknown_recipient_domain,permit_sasl_authenticated,reject
+```
+
+Правило `permit_sasl_authenticated` разрешает отправку почты авторизованным пользователям, а `reject` отклоняет остальные запросы (см. рис. [@fig-010]).
+
+![Настройка SMTP-аутентификации в master.cf](image/10.png){ #fig-010 width=70% }
+
+Перезапускаю службы:
+
+`systemctl restart postfix`
+
+`systemctl restart dovecot`
+
+На виртуальной машине `client` устанавливаю Telnet:
+
+`dnf -y install telnet`
+
+Формирую строку Base64 для аутентификации:
+
+`printf 'faisalahmad\x00faisalahmad\x00<пароль>' | base64`
+
+Подключаюсь к SMTP-серверу:
+
+`telnet server.faisalahmad.net 25`
+
+Выполняю команды:
+
+`EHLO test`
+
+`AUTH PLAIN <строка_base64>`
+
+Получаю ответ `235 2.7.0 Authentication successful`, который подтверждает успешную SASL-аутентификацию (см. рис. [@fig-011]).
+
+![Проверка SMTP-аутентификации через Telnet](image/11.png){ #fig-011 width=70% }
+
+### Настройка SMTP over TLS
+
+На виртуальной машине `server` копирую сертификат и закрытый ключ Dovecot:
+
+`cp /etc/pki/dovecot/certs/dovecot.pem /etc/pki/tls/certs/`
+
+`cp /etc/pki/dovecot/private/dovecot.pem /etc/pki/tls/private/`
+
+Настраиваю Postfix для использования TLS:
+
+```bash
+postconf -e 'smtpd_tls_cert_file=/etc/pki/tls/certs/dovecot.pem'
+postconf -e 'smtpd_tls_key_file=/etc/pki/tls/private/dovecot.pem'
+postconf -e 'smtpd_tls_session_cache_database = btree:/var/lib/postfix/smtpd_scache'
+postconf -e 'smtpd_tls_security_level = may'
+postconf -e 'smtp_tls_security_level = may'
+```
+
+Параметры указывают пути к сертификату и ключу, задают кэш TLS-сессий и разрешают использование шифрования при SMTP-соединениях (см. рис. [@fig-012]).
+
+![Настройка TLS в Postfix](image/12.png){ #fig-012 width=70% }
+
+В файле `/etc/postfix/master.cf` возвращаю стандартную настройку порта `25` и добавляю службу `submission` на порту `587`:
+
+```conf
+smtp inet n - n - - smtpd
+
+submission inet n - n - - smtpd
+  -o smtpd_tls_security_level=encrypt
+  -o smtpd_sasl_auth_enable=yes
+  -o smtpd_recipient_restrictions=reject_non_fqdn_recipient,reject_unknown_recipient_domain,permit_sasl_authenticated,reject
+```
+
+Параметр `encrypt` требует TLS-соединения, а `smtpd_sasl_auth_enable=yes` включает аутентификацию пользователей (см. рис. [@fig-013]).
+
+![Настройка SMTP Submission на порту 587](image/13.png){ #fig-013 width=70% }
+
+Разрешаю службу SMTP Submission в межсетевом экране:
+
+`firewall-cmd --get-services`
+
+`firewall-cmd --add-service=smtp-submission`
+
+`firewall-cmd --add-service=smtp-submission --permanent`
+
+`firewall-cmd --reload`
+
+Перезапускаю Postfix:
+
+`systemctl restart postfix`
+
+На клиенте проверяю защищённое подключение:
+
+`openssl s_client -starttls smtp -crlf -connect server.faisalahmad.net:587`
+
+После установки соединения выполняю:
+
+`EHLO test`
+
+`AUTH PLAIN <строка_base64>`
+
+Сервер возвращает `235 2.7.0 Authentication successful`, подтверждая успешную аутентификацию через TLS. Сообщение `Verify return code: 18` указывает на использование самоподписанного сертификата (см. рис. [@fig-014]).
+
+![Проверка SMTP over TLS через OpenSSL](image/14.png){ #fig-014 width=70% }
+
+В почтовом клиенте Evolution изменяю параметры отправки сообщений: SMTP-сервер `mail.faisalahmad.net`, порт `587`, шифрование `STARTTLS`, метод аутентификации `PLAIN`, пользователь `faisalahmad`.
+
+Настройки представлены на рис. [@fig-015].
+
+![Настройка SMTP и STARTTLS в Evolution](image/15.png){ #fig-015 width=70% }
+
+Отправляю тестовое письмо с темой `TLS test`. Сообщение отображается в почтовом клиенте Evolution (см. рис. [@fig-016]).
+
+![Проверка отправки письма TLS test](image/16.png){ #fig-016 width=70% }
+
+На сервере открываю почтовый ящик:
+
+`MAIL=~/Maildir/ mail`
+
+В списке сообщений нахожу письмо `TLS test` и проверяю его содержимое. Наличие письма подтверждает успешную отправку и доставку через настроенный SMTP-сервер (см. рис. [@fig-017]).
+
+![Проверка получения письма TLS test](image/17.png){ #fig-017 width=70% }
+
+### Внесение изменений в настройки внутреннего окружения виртуальной машины
+
+На виртуальной машине `server` сохраняю изменённые конфигурационные файлы Dovecot и Postfix в каталоге `/vagrant/provision/server/mail/`. Затем корректирую скрипт `/vagrant/provision/server/mail.sh`, добавляя настройки LMTP, SASL, TLS, межсетевого экрана и перезапуска почтовых служб (см. рис. [@fig-018]).
+
+![Изменение скрипта настройки почтового сервера mail.sh](image/18.png){ #fig-018 width=70% }
+
+На виртуальной машине `client` изменяю скрипт `/vagrant/provision/client/mail.sh`, добавляя команду `dnf -y install telnet` для автоматической установки Telnet при развёртывании виртуальной машины (см. рис. [@fig-019]).
+
+![Добавление установки Telnet в скрипт клиентской машины](image/19.png){ #fig-019 width=70% }
+
+# Выводы
+
+В ходе лабораторной работы настроена доставка почты через LMTP, реализована SMTP-аутентификация посредством SASL и организовано защищённое соединение SMTP over TLS на порту `587`. Работа почтового сервера проверена с помощью Telnet, OpenSSL и Evolution. Также обновлены скрипты Vagrant для сохранения настроек почтовой системы.
+
+# Контрольные вопросы
+
+**1. Приведите пример задания формата аутентификации пользователя в Dovecot в форме логина с указанием домена.**
+
+В Dovecot формат имени пользователя для аутентификации задаётся параметром `auth_username_format` в конфигурационном файле `/etc/dovecot/conf.d/10-auth.conf`.
+
+Для использования полного имени пользователя с указанием домена необходимо задать:
+
+`auth_username_format = %Lu`
+
+Параметр `%Lu` преобразует полное имя пользователя в нижний регистр, сохраняя доменную часть.
+
+Например, пользователь может проходить аутентификацию с логином `faisalahmad@faisalahmad.net`.
+
+**2. Какие функции выполняет почтовый Relay-сервер?**
+
+Почтовый Relay-сервер — это SMTP-сервер, который принимает электронные сообщения от других почтовых серверов или клиентов и пересылает их конечным получателям через другие серверы.
+
+Основные функции Relay-сервера:
+- Приём и пересылка электронной почты между почтовыми серверами.
+- Маршрутизация сообщений к нужному серверу получателя.
+- Временное хранение сообщений в очереди при недоступности сервера назначения.
+- Фильтрация спама и проверка почтовых сообщений.
+- Контроль доступа и аутентификация отправителей.
+
+Relay-сервер позволяет организовать централизованную передачу почтовых сообщений и управлять их доставкой.
+
+**3. Какие угрозы безопасности могут возникнуть в случае настройки почтового сервера как Relay-сервера?**
+
+Если почтовый сервер настроен как открытый Relay (Open Relay), он может пересылать сообщения от любых отправителей без проверки их подлинности.
+
+Основные угрозы безопасности:
+- **Рассылка спама** — злоумышленники могут использовать сервер для массовой отправки нежелательных сообщений.
+- **Подмена отправителя** — использование сервера для отправки писем с поддельными адресами.
+- **Попадание в чёрные списки** — IP-адрес сервера может быть заблокирован почтовыми системами из-за рассылки спама.
+- **Перегрузка сервера** — массовая отправка сообщений увеличивает нагрузку на процессор, сеть и дисковую подсистему.
+- **Фишинг** — использование сервера для распространения мошеннических писем.
+
+Для защиты необходимо настроить SASL-аутентификацию, ограничить доверенные сети параметром `mynetworks` и использовать правило `reject_unauth_destination` в Postfix, запрещающее неавторизованную ретрансляцию сообщений.
+
+# Список литературы
+
+1. [Dovecot. Официальная документация по настройке LMTP для передачи почтовых сообщений между Postfix и Dovecot](https://doc.dovecot.org/2.3/configuration_manual/howto/postfix_dovecot_lmtp/).
+
+2. [Dovecot. Настройка SASL-аутентификации пользователей SMTP-сервера Postfix через Dovecot](https://doc.dovecot.org/2.3/configuration_manual/howto/postfix_and_dovecot_sasl/).
+
+3. [Postfix. Официальное руководство по настройке SMTP-аутентификации SASL и управлению доступом пользователей](https://www.postfix.org/SASL_README.html).
+
+4. [Postfix. Настройка шифрования SMTP-соединений с использованием TLS, STARTTLS и сертификатов безопасности](https://www.postfix.org/TLS_README.html).
+
+5. [GNOME Evolution. Настройка отправки электронной почты через SMTP-сервер с аутентификацией и защищённым соединением](https://help.gnome.org/evolution/mail-sending-options-smtp.html).
+
+6. [Firewalld. Настройка межсетевого экрана и разрешение доступа к почтовым службам через сетевые порты](https://firewalld.org/documentation/howto/open-a-port-or-service).
+
+7. [HashiCorp. Автоматизация установки и настройки почтового сервера в виртуальных машинах Vagrant с помощью Shell Provisioner](https://developer.hashicorp.com/vagrant/docs/provisioning/shell).
