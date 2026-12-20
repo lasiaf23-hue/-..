@@ -1,0 +1,133 @@
+---
+## Author
+author:
+  name: Абдул Васе Файсал Ахмад
+  email: 1032235499@rudn.ru
+  affiliation:
+    - name: Российский университет дружбы народов
+      country: Российская Федерация
+      postal-code: 117198
+      city: Москва
+      address: ул. Миклухо-Маклая, д. 6
+
+## Title
+title: Лабораторная работа №3
+subtitle: Настройка DHCP-сервера
+license: CC BY
+date: today
+date-format: "YYYY-MM-DD"
+---
+
+# Цели и задачи работы
+
+## Цель лабораторной работы
+
+Приобретение практических навыков установки, настройки и проверки работы DHCP-сервера Kea в Rocky Linux.
+
+# Процесс выполнения лабораторной работы
+
+## Установка DHCP-сервера
+
+![Установка DHCP-сервера Kea](image/01.png){ #fig:001 width=85% height=85% }
+
+## Настройка DNS-параметров DHCP
+
+![Изменение domain-name, domain-search и DNS-сервера](image/02.png){ #fig:002 width=80% height=80% }
+
+## Настройка DHCP-подсети
+
+![Настройка подсети, пула адресов и шлюза](image/03.png){ #fig:003 width=80% height=80% }
+
+## Привязка DHCP к интерфейсу
+
+![Привязка Kea DHCP к интерфейсу eth1](image/04.png){ #fig:004 width=80% height=80% }
+
+## Настройка прямой DNS-зоны
+
+![Добавление записи dhcp в прямую DNS-зону](image/05.png){ #fig:005 width=75% height=75% }
+
+## Настройка обратной DNS-зоны
+
+![Добавление PTR-записи DHCP-сервера](image/06.png){ #fig:006 width=75% height=75% }
+
+## Проверка имени DHCP-сервера
+
+![Проверка доступности dhcp.faisalahmad.net](image/07.png){ #fig:007 width=80% height=80% }
+
+## Запуск DHCP-сервера
+
+![Настройка firewall, SELinux и запуск Kea DHCP](image/08.png){ #fig:008 width=80% height=80% }
+
+# Проверка работы DHCP-сервера
+
+## Настройка маршрутизации клиента
+
+![Скрипт настройки маршрутизации client](image/09.png){ #fig:009 width=80% height=80% }
+
+## Проверка сетевых интерфейсов клиента
+
+![Вывод ifconfig на виртуальной машине client](image/10.png){ #fig:010 width=80% height=80% }
+
+## Анализ DHCP-аренд
+
+![Просмотр файла kea-leases4.csv](image/11.png){ #fig:011 width=80% height=80% }
+
+# Настройка динамического обновления DNS
+
+## Создание TSIG-ключа
+
+![Создание ключа DHCP_UPDATER](image/12.png){ #fig:012 width=80% height=80% }
+
+## Подключение ключа в BIND
+
+![Добавление include в named.conf](image/13.png){ #fig:013 width=75% height=75% }
+
+## Разрешение обновления DNS-зон
+
+![Настройка update-policy для прямой и обратной зон](image/14.png){ #fig:014 width=75% height=75% }
+
+## Настройка ключа для Kea
+
+![Файл tsig-keys.json](image/15.png){ #fig:015 width=75% height=75% }
+
+## Конфигурация Kea DHCP-DDNS
+
+![Настройка kea-dhcp-ddns.conf](image/16.png){ #fig:016 width=80% height=80% }
+
+## Запуск службы DHCP-DDNS
+
+![Проверка конфигурации и запуск kea-dhcp-ddns](image/17.png){ #fig:017 width=80% height=80% }
+
+## Включение DDNS в DHCPv4
+
+![Параметры dhcp-ddns в kea-dhcp4.conf](image/18.png){ #fig:018 width=80% height=80% }
+
+## Проверка службы Kea DHCPv4
+
+![Статус службы kea-dhcp4 после настройки DDNS](image/19.png){ #fig:019 width=80% height=80% }
+
+# Проверка динамического обновления DNS
+
+## Проверка DNS-записи клиента
+
+![Проверка client.faisalahmad.net с помощью dig](image/20.png){ #fig:020 width=80% height=80% }
+
+# Автоматизация настройки
+
+## Скрипт dhcp.sh
+
+![Скрипт автоматической настройки DHCP-сервера](image/21.png){ #fig:021 width=80% height=80% }
+
+# Результаты работы
+
+## Вывод
+
+В ходе лабораторной работы были получены практические навыки установки и настройки DHCP-сервера Kea в Rocky Linux.
+
+Был настроен DHCP-сервер для виртуальной внутренней сети `192.168.1.0/24`, задан диапазон выдаваемых клиентам адресов `192.168.1.30–192.168.1.199`, настроены шлюз `192.168.1.1`, DNS-сервер и домен `faisalahmad.net`.
+
+Работа DHCP-сервера была проверена на виртуальной машине `client` с помощью утилиты `ifconfig` и анализа файла `/var/lib/kea/kea-leases4.csv`.
+
+Также было настроено динамическое обновление DNS-зоны с использованием Kea DHCP-DDNS и TSIG-ключа `DHCP_UPDATER`. После получения клиентом IP-адреса была проверена DNS-запись `client.faisalahmad.net`.
+
+Для автоматизации настройки был подготовлен скрипт `dhcp.sh`, выполняющий установку Kea, копирование конфигурационных файлов, настройку прав доступа, SELinux, firewall и запуск служб `kea-dhcp4` и `kea-dhcp-ddns`.
